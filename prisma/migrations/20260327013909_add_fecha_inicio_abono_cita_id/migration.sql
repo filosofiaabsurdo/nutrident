@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Abono" ADD COLUMN     "citaId" INTEGER;
+
+-- AlterTable
+ALTER TABLE "Tratamiento" ADD COLUMN     "fechaInicio" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+-- AddForeignKey
+ALTER TABLE "Abono" ADD CONSTRAINT "Abono_citaId_fkey" FOREIGN KEY ("citaId") REFERENCES "Cita"("id") ON DELETE SET NULL ON UPDATE CASCADE;

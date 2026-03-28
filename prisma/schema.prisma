@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ← NUEVO: catálogo maestro de tratamientos
+model CatalogoTratamiento {
+  id          Int     @id @default(autoincrement())
+  nombre      String  @unique
+  esConsulta  Boolean @default(false) // si true → no pide costo, no genera deuda
+
+  tratamientos Tratamiento[]
+}
+
+model Paciente {
+  id        Int      @id @default(autoincrement())
+  nombres   String
+  apellidos String
+  telefono  String?
+
+  citas        Cita[]
+  tratamientos Tratamiento[]
+  odontograma  Odontograma?
+}
+
+model Cita {
+  id            Int        @id @default(autoincrement())
+  pacienteId    Int
+  tratamientoId Int?
+  fechaHora     DateTime
+  duracion      Int                    // horas: 1, 2, 3, 4
+  estado        EstadoCita @default(PROGRAMADA)
+  adelanto      Decimal?   @db.Decimal(10, 2) // ← NUEVO: pago opcional al agendar
+
+  paciente    Paciente     @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  tratamiento Tratamiento? @relation(fields: [tratamientoId], references: [id], onDelete: SetNull)
+  abonos      Abono[]
+}
+
+model Tratamiento {
+  id           Int                @id @default(autoincrement())
+  pacienteId   Int
+  catalogoId   Int                // ← NUEVO: referencia al catálogo
+  costoTotal   Decimal?           @db.Decimal(10, 2) // ← nullable: consulta no tiene costo
+  fechaInicio  DateTime           @default(now())
+  estado       EstadoTratamiento  @default(EN_PROGRESO)
+
+  paciente  Paciente            @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  catalogo  CatalogoTratamiento @relation(fields: [catalogoId], references: [id])
+  citas     Cita[]
+  abonos    Abono[]
+}
+
+model Abono {
+  id            Int      @id @default(autoincrement())
+  tratamientoId Int
+  citaId        Int?
+  monto         Decimal  @db.Decimal(10, 2)
+  fechaPago     DateTime @default(now())
+
+  tratamiento Tratamiento @relation(fields: [tratamientoId], references: [id], onDelete: Cascade)
+  cita        Cita?       @relation(fields: [citaId], references: [id], onDelete: SetNull)
+}
+
+model Odontograma {
+  id         Int  @id @default(autoincrement())
+  pacienteId Int  @unique
+
+  paciente Paciente @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  dientes  Diente[]
+}
+
+model Diente {
+  id            Int     @id @default(autoincrement())
+  odontogramaId Int
+  numeroDiente  Int
+  notas         String?
+
+  odontograma Odontograma  @relation(fields: [odontogramaId], references: [id], onDelete: Cascade)
+  caras       CaraDiente[]
+
+  @@unique([odontogramaId, numeroDiente])
+}
+
+model CaraDiente {
+  id       Int        @id @default(autoincrement())
+  dienteId Int
+  cara     Cara
+  estado   EstadoCara
+
+  diente Diente @relation(fields: [dienteId], references: [id], onDelete: Cascade)
+
+  @@unique([dienteId, cara])
+}
+
+enum EstadoCita {
+  PROGRAMADA
+  COMPLETADA
+}
+
+enum EstadoTratamiento {
+  EN_PROGRESO
+  COMPLETADO
+  CANCELADO
+}
+
+enum Cara {
+  VESTIBULAR
+  LINGUAL
+  MESIAL
+  DISTAL
+  OCLUSAL
+}
+
+enum EstadoCara {
+  SANO
+  CARIES
+  OBTURADO
+  EXTRACCION
+  CORONA
+}
